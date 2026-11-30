@@ -1,0 +1,833 @@
+(() => {
+  "use strict";
+
+  const { levels, mock, topics } = window.DutchRouteContent;
+  const guide = window.DutchRouteGuide;
+  const root = document.querySelector("main");
+  const title = document.querySelector("#page-name");
+  const xpBadge = document.querySelector("#top-xp");
+  const nav = [...document.querySelectorAll("[data-nav]")];
+  const all = new Map([...levels.flatMap(level => level.tasks), ...mock].map(q => [q.id, q]));
+  const levelMap = new Map(levels.map((level, index) => [level.id, { ...level, number: index + 1 }]));
+  const storageKey = "dutch-route-v1";
+  const passMark = 75;
+  const mockMinutes = 25;
+  const skills = {
+    reading: ["Reading", "Lezen", "book"],
+    listening: ["Listening", "Luisteren", "headphones"],
+    writing: ["Writing", "Schrijven", "pen"],
+    speaking: ["Speaking", "Spreken", "mic"],
+    knm: ["Dutch society", "KNM", "landmark"],
+    mixed: ["Writing & speaking", "Schrijven & Spreken", "message"]
+  };
+  const paths = {
+    map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6zM9 3v15m6-12v15"/>',
+    flag: '<path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/>',
+    bookmark: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+    book: '<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14"/>',
+    bolt: '<path d="m13 2-8 12h6l-1 8 9-12h-6l1-8z"/>',
+    headphones: '<path d="M3 14v-2a9 9 0 0 1 18 0v2M3 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5zm18 0h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-5z"/>',
+    pen: '<path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20z"/>',
+    mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
+    message: '<path d="M21 11a8 8 0 0 1-8 8H9l-5 2 1.4-4.1A8 8 0 1 1 21 11zM8 10h8m-8 4h5"/>',
+    landmark: '<path d="m3 9 9-6 9 6H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 21h18"/>',
+    flame: '<path d="M12 22a7 7 0 0 0 7-7c0-4-2.5-6.7-3.5-7-1 2.7-2.7 3-3 3C13 7 11 4 9 2c0 5-4 7-4 13a7 7 0 0 0 7 7zm0 0a3 3 0 0 0 3-3c0-1.5-1-2.7-3-4-2 1.3-3 2.5-3 4a3 3 0 0 0 3 3z"/>',
+    trophy: '<path d="M8 4h8v7a4 4 0 0 1-8 0V4zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 0h8"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    play: '<path d="m8 5 11 7-11 7z"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    circle: '<circle cx="12" cy="12" r="8"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18z"/>'
+  };
+  const icon = (name, className = "") => `<svg class="icon ${className}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+
+  let storageAvailable = true;
+  let state = { progress: {}, misses: {}, days: [], drafts: {}, mockBest: null, last: null };
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey));
+    if (stored && typeof stored === "object") state = { ...state, ...stored };
+  } catch {
+    storageAvailable = false;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+      storageAvailable = true;
+    } catch {
+      storageAvailable = false;
+    }
+  }
+
+  const count = (value, word) => `${value} ${word}${value === 1 ? "" : "s"}`;
+  const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const xp = () => Object.values(state.progress).reduce((total, row) => total + row.points * 10, 0);
+  const score = (correct, total) => total ? Math.round(100 * correct / total) : 0;
+  const missedIds = () => Object.keys(state.misses).filter(id => all.has(id));
+  const emptyValue = values => !values || (Array.isArray(values) ? values.some(value => !value?.trim()) : !values.trim());
+  const cleanText = value => Array.isArray(value) ? value.join("\n") : value;
+  const currentIds = () => run?.ids.filter(id => all.has(id)) ?? [];
+  const taskNow = () => all.get(currentIds()[run?.index]);
+  let run = null;
+  let draftKey = null;
+  let recorder = null;
+  let microphone = null;
+  let recordingUrl = null;
+  let requestNumber = 0;
+  let recordingTimeout = null;
+  let routeFilter = "all";
+  let timerId = null;
+
+  function streak() {
+    const days = new Set(state.days);
+    const day = new Date();
+    if (!days.has(dateKey(day))) day.setDate(day.getDate() - 1);
+    let length = 0;
+    while (days.has(dateKey(day))) {
+      length += 1;
+      day.setDate(day.getDate() - 1);
+    }
+    return length;
+  }
+
+  function newRun(kind, tasks, label, timed = false) {
+    return {
+      kind, label, ids: tasks.map(task => task.id), index: 0,
+      answers: {}, marks: {}, checks: {}, skipped: {}, stage: "task",
+      salt: Math.floor(Math.random() * 2147483647),
+      deadline: timed ? Date.now() + mockMinutes * 60_000 : null
+    };
+  }
+
+  function optionOrder(task) {
+    const order = task.options.map((_, index) => index);
+    let seed = [...task.id].reduce((hash, letter) => Math.imul(hash, 31) + letter.charCodeAt(0), run.salt);
+    for (let index = order.length - 1; index > 0; index--) {
+      seed = Math.imul(seed, 1664525) + 1013904223;
+      const other = (seed >>> 0) % (index + 1);
+      [order[index], order[other]] = [order[other], order[index]];
+    }
+    return order;
+  }
+
+  function action(label, id, options = {}) {
+    const { style = "primary", symbol, disabled = false } = options;
+    return `<button type="button" class="button ${style}" data-action="${id}" ${disabled ? "disabled" : ""}>${symbol ? icon(symbol) : ""}${label}</button>`;
+  }
+
+  function link(label, hash, style = "secondary", symbol = "") {
+    return `<a class="button ${style}" href="#${hash}">${symbol ? icon(symbol) : ""}${label}</a>`;
+  }
+
+  function setPage(name, active) {
+    title.textContent = name;
+    xpBadge.innerHTML = `${icon("bolt")} <strong>${xp()}</strong> XP`;
+    nav.forEach(item => {
+      if (item.dataset.nav === active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+    document.title = `${name} | Dutch Route`;
+  }
+
+  function heading(kicker, name, description) {
+    return `<header class="view-heading">
+      <p class="eyebrow">${kicker}</p>
+      <h1 tabindex="-1">${name}</h1>
+      <p>${description}</p>
+    </header>`;
+  }
+
+  function dashboard() {
+    const completed = levels.filter(level => (state.progress[level.id]?.best ?? 0) >= passMark).length;
+    const next = levels.find(level => state.drafts[`level:${level.id}`]) ||
+      levels.find(level => (state.progress[level.id]?.best ?? 0) < passMark);
+    const nextName = next ? escape(next.name) : "Mock exam";
+    const nextHash = next ? `level/${next.id}` : "mock";
+    const nextLabel = !next ? "Take the mock exam" : state.progress[next.id] || state.drafts[`level:${next.id}`] ? "Continue learning" : "Start learning";
+    setPage("Learning route", "route");
+    root.innerHTML = `
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-picture" aria-hidden="true"></div>
+        <div class="hero-content">
+          <p class="hero-label"><span class="flag-nl" aria-hidden="true"></span>DUTCH CIVIC INTEGRATION · A2</p>
+          <h1 tabindex="-1" id="hero-title">Your route to<br><em>the Dutch exam.</em></h1>
+          <p>Practise Dutch and learn how life in the Netherlands works, one level at a time.</p>
+          <div class="hero-actions">${link(nextLabel, nextHash, "hero-button", "play")}
+          <a class="hero-guide" href="#guide">Explore the exam guide</a></div>
+        </div>
+      </section>
+      <div class="stats" aria-label="Your progress">
+        <div class="stat"><span class="stat-icon mint">${icon("layers")}</span><div><span>Levels cleared</span><strong>${completed}<span> / ${levels.length}</span></strong></div></div>
+        <div class="stat"><span class="stat-icon peach">${icon("flame")}</span><div><span>Study streak</span><strong>${count(streak(), "day")}</strong></div></div>
+        <div class="stat"><span class="stat-icon lilac">${icon("trophy")}</span><div><span>Mock exam best</span><strong>${state.mockBest === null ? "—" : `${state.mockBest}%`}</strong></div></div>
+      </div>
+      <section class="route-section" aria-labelledby="route-title">
+        <div class="section-head"><div><p class="eyebrow">YOUR PRACTICE PLAN</p><h2 id="route-title">The learning route</h2></div>
+          <p>${next ? `Next up <strong>${nextName}</strong>` : "All levels cleared"}</p></div>
+        <div class="filters" aria-label="Filter levels">
+          ${[["all", "All levels"], ...Object.entries(skills).filter(([key]) => key !== "mixed").map(([key, skill]) => [key, skill[0]])].map(([key, label]) => `<button type="button" data-action="filter" data-filter="${key}" aria-pressed="${key === routeFilter}">${label}</button>`).join("")}
+        </div>
+        <div id="level-list">${levelCards(next?.id)}</div>
+      </section>
+      <section class="checkpoint">
+        <span class="stat-icon peach">${icon("flag")}</span>
+        <div><h2>Ready for a checkpoint?</h2><p>Try 20 fresh tasks across all five exam skills.</p></div>
+        ${link("Explore the mock exam", "mock", "secondary")}
+      </section>
+      ${storageAvailable ? "" : '<p class="muted storage-note" role="status">Browser storage is unavailable. Your progress lasts until you close or reload this page.</p>'}`;
+  }
+
+  function levelCards(nextId) {
+    const filtered = levels.filter(level => routeFilter === "all" || level.tasks.some(task => task.type === routeFilter));
+    return [...new Set(filtered.map(level => level.phase))].map(phase => `
+      <section class="phase" aria-label="${phase}">
+        <h3>${phase}</h3>
+        <div class="level-grid">${filtered.filter(level => level.phase === phase).map(level => {
+          const info = levelMap.get(level.id);
+          const history = state.progress[level.id];
+          const draft = state.drafts[`level:${level.id}`];
+          const cleared = (history?.best ?? 0) >= passMark;
+          const status = draft ? "In progress" : cleared ? "Cleared" : level.id === nextId ? "Up next" : "";
+          const cta = draft ? "Resume level" : history ? "Play again" : "Start level";
+          return `<article class="level-card ${level.id === nextId ? "recommended" : ""}">
+            <div class="card-top"><span class="skill-icon ${level.skill}">${icon(skills[level.skill][2])}</span>
+              ${status ? `<span class="card-status ${cleared && !draft ? "cleared" : ""}">${cleared && !draft ? icon("check") : ""}${status}</span>` : ""}</div>
+            <p class="level-number">LEVEL ${String(info.number).padStart(2, "0")} <span>·</span> ${skills[level.skill][0]}</p>
+            <h4>${escape(level.name)}</h4>
+            <p class="card-description">${escape(level.description)}</p>
+            <div class="card-bottom"><span>${history ? `Best ${history.best}%` : count(level.tasks.length, "task")}</span>
+              <a class="card-action" href="#level/${level.id}" aria-label="${cta}: ${escape(level.name)}">${cta}</a></div>
+          </article>`;
+        }).join("")}</div>
+      </section>`).join("");
+  }
+
+  function mockLanding() {
+    setPage("Mock exam", "mock");
+    const draft = state.drafts.mock;
+    root.innerHTML = `${heading("MIXED PRACTICE", "Mock exam", "Work through all five skills in one round. Answers and model responses appear after you finish.")}
+      <section class="sheet mock-sheet">
+        <div class="card-top"><span class="skill-icon mock">${icon("flag")}</span>${state.mockBest === null ? "" : `<span class="card-status cleared">Best ${state.mockBest}%</span>`}</div>
+        <h2>The 20-task checkpoint</h2>
+        <p>Four tasks each for reading, listening, writing, speaking and KNM. Mark your own writing and speaking against checklists at the end.</p>
+        <div class="mock-skills">${Object.entries(skills).filter(([key]) => key !== "mixed").map(([key, skill]) => `<span class="mock-skill ${key}">${icon(skill[2])}${skill[0]}</span>`).join("")}</div>
+        <div class="button-row">${draft
+          ? `${link("Resume mock", draft.stage === "score" ? "mock/score" : "mock/play", "primary", "play")}${action("Start a new mock", "restart-mock", { style: "quiet" })}`
+          : `${action(`Start ${mockMinutes}-minute mock`, "start-mock", { symbol: "clock" })}${action("Practise without a timer", "start-untimed", { style: "secondary" })}`}</div>
+        <p class="muted">This shorter practice round uses a game score. DUO provides full-length sample exams in the exam guide.</p>
+      </section>`;
+  }
+
+  function reviewLanding() {
+    setPage("Review", "review");
+    const ids = missedIds();
+    const draft = state.drafts.review;
+    root.innerHTML = `${heading("PERSONAL PRACTICE", "Review", "Revisit missed or skipped tasks and clear them with a correct answer.")}
+      <section class="sheet mock-sheet">
+        <span class="skill-icon reading">${icon("bookmark")}</span>
+        <h2>${ids.length ? `${count(ids.length, "task")} to review` : "You’re all caught up"}</h2>
+        <p>${ids.length ? "Try these again for a fresh score. You’ll see explanations and vocabulary as you go." : "Tasks appear here after you finish a level or mock exam if you missed or skipped them."}</p>
+        ${ids.length ? `<div class="mock-skills">${Object.entries(skills).map(([key, skill]) => {
+          const total = ids.filter(id => all.get(id).type === key).length;
+          return total ? `<span class="mock-skill ${key}">${icon(skill[2])}${skill[0]} · ${total}</span>` : "";
+        }).join("")}</div>` : ""}
+        <div class="button-row">${draft || ids.length ? link(draft ? "Resume review" : "Start review", "review/play", "primary", "play") : link("Go to the learning route", "route", "primary")}</div>
+      </section>`;
+  }
+
+  function sources(keys) {
+    return `<ul class="source-links">${keys.map(key => {
+      const [label, url] = guide.links[key];
+      return `<li><a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a></li>`;
+    }).join("")}</ul>`;
+  }
+
+  function examGuide() {
+    setPage("Exam guide", "guide");
+    root.innerHTML = `${heading("NATURALISATION IN THE NETHERLANDS", "Exam guide", `A2, KNM and the practical steps from your first booking to the diploma. Sources checked ${guide.reviewed}.`)}
+      <div class="guide-layout">
+        <section class="sheet guide-section">
+          <h2>What the A2 exams look like</h2>
+          <div class="exam-list">${guide.exams.map(([label, dutch, time, details]) => `<article>
+            <div><h3>${escape(label)}</h3><p lang="nl">${escape(dutch)}</p></div>
+            <div><span class="duration">${icon("clock")}${time}</span><p>${escape(details)}</p></div>
+          </article>`).join("")}</div>
+          ${sources(["language", "knowledge", "practice"])}
+        </section>
+        <section class="sheet guide-section topic-sheet">
+          <h2>The eight KNM themes</h2>
+          <p>DUO updated the KNM exam in July 2025. Use the revised syllabus and current DUO practice exams.</p>
+          <ul class="topics">${topics.map(topic => `<li>${icon("check")}${escape(topic)}</li>`).join("")}</ul>
+          ${sources(["syllabus", "changes"])}
+        </section>
+      </div>
+      <section class="sheet guide-section">
+        <h2>Naturalisation and exam logistics</h2>
+        <div class="accordions">${guide.sections.map(section => `<details>
+          <summary>${escape(section.title)}</summary>
+          ${section.paragraphs.map(p => `<p>${escape(p)}</p>`).join("")}
+          ${sources(section.sources)}
+        </details>`).join("")}</div>
+      </section>
+      <section class="sheet guide-section">
+        <h2>How to practise each skill</h2>
+        <div class="study-grid">${guide.study.map(([label, detail]) => `<article><h3>${label}</h3><p>${escape(detail)}</p></article>`).join("")}</div>
+        <div class="button-row"><a class="button primary" href="${guide.links.practice[1]}" target="_blank" rel="noopener noreferrer">${icon("book")}Open DUO practice exams</a></div>
+      </section>`;
+  }
+
+  function setDraft(key, next) {
+    draftKey = key;
+    run = next;
+    state.drafts[key] = next;
+    save();
+  }
+
+  function runPage() {
+    const task = taskNow();
+    const ids = currentIds();
+    const isMock = run.kind === "mock";
+    const isFeedback = run.stage === "feedback";
+    const level = run.kind === "level" ? levelMap.get(draftKey.split(":")[1]) : null;
+    const skill = skills[task.type];
+    const badge = level ? `LEVEL ${String(level.number).padStart(2, "0")}` : run.kind === "review" ? "REVIEW" : "MOCK EXAM";
+    const exit = isMock ? "mock" : run.kind === "review" ? "review" : "route";
+    const value = run.answers[task.id];
+    setPage(run.label, exit);
+    root.innerHTML = `
+      <div class="session">
+        <div class="session-header">
+          <div><a class="exit-control" href="#${exit}">${icon("close")} Save & exit</a></div>
+          <div class="session-count">Task ${run.index + 1} of ${ids.length}</div>
+          <div class="session-right">${run.deadline ? `<span class="timer">${icon("clock")}<span id="clock" role="timer" aria-label="Time remaining"></span></span>` : ""}</div>
+        </div>
+        <progress class="session-progress" value="${run.index + 1}" max="${ids.length}" aria-label="Task progress"></progress>
+        <article class="sheet exercise">
+          <div class="exercise-meta">
+            <span class="skill-icon ${task.type}">${icon(skill[2])}</span>
+            <div><p class="eyebrow">${badge} · ${skill[0].toUpperCase()}</p>
+            <span lang="nl">${skill[1]}</span></div>
+          </div>
+          <h1 tabindex="-1">${escape(run.label)}</h1>
+          <p class="exercise-instruction">${{
+            reading: "Read the text and choose one answer.",
+            listening: "Listen to the clip and choose one answer.",
+            knm: "Choose the best response to the situation.",
+            writing: task.fields ? "Fill in the form in Dutch." : "Write your answer in Dutch.",
+            speaking: "Say your answer aloud in Dutch. You can record it for playback."
+          }[task.type]}</p>
+          ${task.topic ? `<span class="topic-chip">${escape(task.topic)}</span>` : ""}
+          ${task.type === "reading" ? `<blockquote class="passage" lang="nl">${escape(task.passage)}</blockquote>` : ""}
+          ${task.type === "listening" ? listeningPlayer(task, isMock, isFeedback) : ""}
+          <h2 class="task-prompt" id="task-prompt" tabindex="-1" lang="nl">${escape(task.prompt)}</h2>
+          ${task.options ? choices(task, value, isFeedback) : answerBox(task, value, isFeedback)}
+          ${isFeedback ? questionFeedback(task) : !isMock && task.type !== "listening" ? `<details class="helper"><summary>Show vocabulary hint</summary><p>${escape(task.vocabulary)}</p></details>` : ""}
+          <div class="task-actions">
+            ${isMock && run.index > 0 ? action("Previous", "prev-task", { style: "quiet" }) : ""}
+            ${isFeedback
+              ? (task.options || run.skipped[task.id] ? action(run.index + 1 === ids.length ? "See results" : "Next task", "next-task")
+                : action(run.index + 1 === ids.length ? "Save self-check & see results" : "Save self-check", "save-checks"))
+              : `${action("Skip task", "skip-task", { style: "quiet" })}
+                ${action(isMock ? (run.index + 1 === ids.length ? "Submit mock" : "Next task")
+                  : task.options ? "Check answer" : task.type === "speaking" ? "I answered aloud" : "See model answer",
+                "check-task", { disabled: task.options ? !Number.isInteger(value) : task.type === "writing" && emptyValue(value) })}`}
+          </div>
+        </article>
+      </div>`;
+    startTimer();
+  }
+
+  function listeningPlayer(task, isMock, isFeedback) {
+    return `<div class="player">
+      <audio id="clip" preload="none" src="./assets/audio/${task.id}.mp3"></audio>
+      <span class="player-icon">${icon("headphones")}</span>
+      <div class="player-copy"><strong>Dutch audio clip</strong><span id="audio-status" role="status">Ready to play</span></div>
+      <div class="player-actions">${action("Play audio", "play-audio", { style: "soft", symbol: "play" })}${isMock ? "" : action("Play slowly", "play-slow", { style: "quiet" })}</div>
+    </div>${!isMock && !isFeedback ? `<details class="helper"><summary>Show transcript</summary><p lang="nl">${escape(task.passage)}</p></details>` : ""}`;
+  }
+
+  function choices(task, value, isFeedback) {
+    return `<fieldset class="choices" aria-labelledby="task-prompt" lang="nl" ${isFeedback ? "disabled" : ""}>
+      ${optionOrder(task).map((option, index) => {
+        const marker = isFeedback && option === task.answer ? icon("check") : isFeedback && option === value ? icon("close") : "";
+        const css = isFeedback && option === task.answer ? "correct" : isFeedback && option === value ? "incorrect" : "";
+        return `<label class="option ${css}">
+          <input type="radio" name="answer" value="${option}" ${option === value ? "checked" : ""}>
+          <span class="option-letter" aria-hidden="true">${"ABC"[index]}</span><span>${escape(task.options[option])}</span>${marker}
+        </label>`;
+      }).join("")}
+    </fieldset>`;
+  }
+
+  function answerBox(task, value, isFeedback) {
+    if (task.type === "speaking") {
+      return `<div class="speaking-box">
+        ${isFeedback ? "" : `<p>Use your microphone or answer aloud without recording.</p>
+        <div class="button-row">${action("Record answer", "record", { style: "soft", symbol: "mic" })}
+        ${action("Stop recording", "stop-record", { style: "quiet", symbol: "stop", disabled: true })}</div>`}
+        <div id="record-status" class="muted" role="status"></div>
+        <audio id="recorded" controls preload="metadata" aria-label="Play your recorded answer" hidden></audio>
+        ${isFeedback ? "" : "<p class=\"muted\">Playback is available on this task. Audio stays on this device.</p>"}
+      </div>`;
+    }
+    if (isFeedback) {
+      return value && !run.skipped[task.id] ? `<p class="response-label">Your answer</p><pre class="passage answer-text" lang="nl">${escape(cleanText(value))}</pre>` : "";
+    }
+    if (task.fields) {
+      return `<div class="form-fields">${task.fields.map((field, index) => `<label lang="nl">${escape(field)}
+        <input type="text" autocomplete="off" maxlength="240" data-field="${index}" value="${escape(value?.[index] ?? "")}">
+      </label>`).join("")}</div>`;
+    }
+    return `<label class="response-label" for="written">Your answer</label>
+      <textarea id="written" lang="nl" rows="5" maxlength="1600" spellcheck="false" placeholder="Schrijf hier uw antwoord.">${escape(value)}</textarea>`;
+  }
+
+  function rubric(task) {
+    return `<fieldset class="rubric"><legend>Mark each point you covered</legend>
+      ${task.checks.map((check, index) => `<label><input type="checkbox" data-rubric="${task.id}" value="${index}" ${run.checks[task.id]?.includes(index) ? "checked" : ""}> <span>${escape(check)}</span></label>`).join("")}
+    </fieldset>`;
+  }
+
+  function questionFeedback(task) {
+    if (task.options) {
+      const ok = run.answers[task.id] === task.answer;
+      return `<div class="feedback ${ok ? "positive" : "correction"}" tabindex="-1" id="feedback">
+        <strong>${ok ? "Correct!" : run.skipped[task.id] ? "Answer revealed" : "Here’s what to notice"}</strong>
+        <p>${escape(task.explanation)}</p><p class="vocabulary">${escape(task.vocabulary)}</p>
+        ${task.type === "listening" ? `<details class="helper"><summary>Read the transcript</summary><p lang="nl">${escape(task.passage)}</p></details>` : ""}
+      </div>`;
+    }
+    return `<div class="feedback open-feedback" tabindex="-1" id="feedback">
+      <strong>Model answer</strong><p class="model" lang="nl">${escape(task.model)}</p>
+      <p class="vocabulary">${escape(task.vocabulary)}</p>
+      ${run.skipped[task.id] ? "" : `<p>Compare the meaning with your answer. Other clear Dutch wording can work.</p>${rubric(task)}`}
+    </div>`;
+  }
+
+  function scoreMockPage() {
+    setPage("Mark your mock exam", "mock");
+    const openTasks = currentIds().map(id => all.get(id)).filter(task => !task.options && !run.skipped[task.id] && (task.type === "speaking" ? run.answers[task.id] : !emptyValue(run.answers[task.id])));
+    if (!openTasks.length) {
+      finishRun();
+      return;
+    }
+    root.innerHTML = `${heading("MOCK EXAM", "Mark your mock exam", "Compare your writing and speaking with the model answers. Tick the points you covered to include those tasks in your score.")}
+      <div class="marking-grid">
+        ${openTasks.map(task => `<article class="sheet marking-card">
+          <p class="eyebrow">${skills[task.type][0].toUpperCase()}</p>
+          <h2 lang="nl">${escape(task.prompt)}</h2>
+          ${task.type === "writing" ? `<p class="response-label">Your answer</p><pre class="passage answer-text" lang="nl">${escape(cleanText(run.answers[task.id]))}</pre>` : "<p>Recall what you said for this task.</p>"}
+          <p class="response-label">Model answer</p><pre class="passage answer-text" lang="nl">${escape(task.model)}</pre>
+          ${rubric(task)}
+        </article>`).join("")}
+      </div>
+      <div class="button-row score-actions">${action("See mock results", "finish-mock", { symbol: "check" })}${link("Save & exit", "mock", "quiet")}</div>`;
+  }
+
+  function resultPage() {
+    const result = state.last;
+    if (!result) { dashboard(); return; }
+    const level = result.kind === "level" ? levelMap.get(result.levelId) : null;
+    const cleared = result.percent >= passMark;
+    const nextLevel = level ? levels[level.number] : null;
+    const resultSkills = Object.entries(result.skills);
+    const active = result.kind === "level" ? "route" : result.kind;
+    const label = level ? level.name : result.kind === "mock" ? "Mock exam" : "Review";
+    setPage("Results", active);
+    root.innerHTML = `${heading("PRACTICE RESULTS", level ? cleared ? "Level cleared!" : "Keep practising" : result.kind === "mock" ? "Mock exam results" : "Review complete", `${escape(label)} · ${result.correct} of ${result.total} tasks met the practice criteria.`)}
+      <section class="sheet result-sheet">
+        <div class="result-top">
+          <div class="score-disc"><strong>${result.percent}%</strong><span>Practice score</span></div>
+          <div>
+            <h2>${result.kind === "level" ? cleared ? "You earned this level badge." : `${passMark}% clears the level.` : result.kind === "mock" ? "Your score by exam skill" : `${count(missedIds().length, "task")} left to review`}</h2>
+            <p>${result.kind === "mock" ? "Writing and speaking scores come from your self-check. See the official samples before booking." :
+              result.kind === "review" ? "Correct responses are removed from your review list." :
+              result.xp ? `You earned ${result.xp} XP by improving your level best.` : "XP is awarded when you improve your best score on a level."}</p>
+          </div>
+        </div>
+        ${resultSkills.length > 1 ? `<ul class="score-skills">${resultSkills.map(([kind, record]) => `<li><span>${icon(skills[kind][2])}${skills[kind][0]}</span><progress value="${record.correct}" max="${record.total}" aria-label="${skills[kind][0]} score"></progress><strong>${record.correct}/${record.total}</strong></li>`).join("")}</ul>` : ""}
+        <div class="button-row">
+          ${nextLevel && cleared ? link("Play next level", `level/${nextLevel.id}`, "primary", "play")
+            : level ? link(cleared ? "Back to the learning route" : "Retry this level", cleared ? "route" : `level/${level.id}`, "primary")
+            : link(missedIds().length ? "Review missed tasks" : "Back to the learning route", missedIds().length ? "review" : "route", "primary")}
+          ${level && missedIds().length ? link("Review missed tasks", "review") : ""}
+          ${result.kind === "mock" ? link("Open exam guide", "guide") : ""}
+        </div>
+      </section>
+      <section class="sheet guide-section">
+        <h2>Task-by-task feedback</h2>
+        <div class="accordions">${result.items.map((item, index) => {
+          const { id, ok, answer, skipped } = item;
+          const task = all.get(id);
+          if (!task) return "";
+          const response = task.options ? task.options[answer] : task.type === "writing" ? cleanText(answer) : "";
+          return `<details><summary><span class="result-mark ${ok ? "right" : "wrong"}">${icon(ok ? "check" : "circle")}</span>
+            <span>${index + 1}. ${skills[task.type][0]}<span class="summary-status"> · ${ok ? "Met criteria" : skipped ? "Skipped" : "Review"}</span></span></summary>
+            ${task.type === "reading" || task.type === "listening" ? `<blockquote class="passage" lang="nl">${escape(task.passage)}</blockquote>` : ""}
+            <p lang="nl">${escape(task.prompt)}</p>
+            ${response ? `<p>Your answer <span lang="nl">${escape(response)}</span></p>` : ""}
+            <p class="response-label">${task.options ? "Correct answer" : "Model answer"}</p>
+            <pre class="passage answer-text" lang="nl">${escape(task.options ? task.options[task.answer] : task.model)}</pre>
+            ${task.options ? `<p>${escape(task.explanation)}</p>` : ""}<p class="vocabulary">${escape(task.vocabulary)}</p>
+          </details>`;
+        }).join("")}</div>
+      </section>`;
+  }
+
+  function showHash(hash) {
+    const newHash = `#${hash}`;
+    if (location.hash === newHash) render(true);
+    else location.hash = newHash;
+  }
+
+  function render(navigate = false) {
+    clearInterval(timerId);
+    releaseRecording();
+    run = null;
+    draftKey = null;
+    const [page, subpage] = location.hash.slice(1).split("/");
+    if (page === "level" && levelMap.has(subpage)) {
+      const level = levelMap.get(subpage);
+      const key = `level:${level.id}`;
+      setDraft(key, state.drafts[key] ?? newRun("level", level.tasks, level.name));
+      runPage();
+    } else if (page === "mock" && subpage && state.drafts.mock) {
+      setDraft("mock", state.drafts.mock);
+      if (run.stage === "score") scoreMockPage();
+      else runPage();
+    } else if (page === "review" && subpage && (state.drafts.review || missedIds().length)) {
+      setDraft("review", state.drafts.review ?? newRun("review", missedIds().map(id => all.get(id)), "Review missed tasks"));
+      runPage();
+    } else {
+      const views = { mock: mockLanding, review: reviewLanding, guide: examGuide, result: resultPage };
+      (Object.hasOwn(views, page) ? views[page] : dashboard)();
+    }
+    if (navigate) {
+      window.scrollTo(0, 0);
+      root.querySelector("h1")?.focus({ preventScroll: true });
+    }
+  }
+
+  function taskTransition() {
+    releaseRecording();
+    save();
+    runPage();
+    window.scrollTo(0, 0);
+    root.querySelector("#task-prompt")?.focus({ preventScroll: true });
+  }
+
+  function stepTask() {
+    if (run.index + 1 >= currentIds().length) {
+      if (run.kind === "mock") submitMock();
+      else finishRun();
+      return;
+    }
+    run.index += 1;
+    run.stage = "task";
+    taskTransition();
+  }
+
+  function checkTask(skipped = false) {
+    const task = taskNow();
+    if (!task) return;
+    if (skipped) {
+      delete run.answers[task.id];
+      run.skipped[task.id] = true;
+    } else {
+      delete run.skipped[task.id];
+      if (task.type === "speaking") run.answers[task.id] = true;
+    }
+    if (run.kind === "mock") {
+      stepTask();
+      return;
+    }
+    if (task.options || skipped) run.marks[task.id] = !skipped && run.answers[task.id] === task.answer;
+    if (recorder?.state === "recording") finishRecording();
+    run.stage = "feedback";
+    save();
+    runPage();
+    attachRecording();
+    root.querySelector("#feedback")?.focus();
+  }
+
+  function meetsChecks(task) {
+    return (run.checks[task.id]?.length ?? 0) === task.checks.length;
+  }
+
+  function submitMock() {
+    for (const id of currentIds()) {
+      const task = all.get(id);
+      const value = run.answers[id];
+      const blank = task.options ? !Number.isInteger(value) : task.type === "speaking" ? !value : emptyValue(value);
+      if (blank) run.skipped[id] = true;
+      if (task.options) run.marks[id] = value === task.answer;
+    }
+    run.stage = "score";
+    clearInterval(timerId);
+    save();
+    showHash("mock/score");
+  }
+
+  function finishRun() {
+    const ids = currentIds();
+    const resultSkills = {};
+    const items = ids.map(id => {
+      const task = all.get(id);
+      const ok = run.marks[id] === true;
+      const skipped = Boolean(run.skipped[id]);
+      resultSkills[task.type] ??= { correct: 0, total: 0 };
+      resultSkills[task.type].total += 1;
+      if (ok) {
+        resultSkills[task.type].correct += 1;
+        delete state.misses[id];
+      } else {
+        state.misses[id] = (state.misses[id] ?? 0) + 1;
+      }
+      return { id, ok, skipped, answer: run.answers[id] };
+    });
+    const correct = items.filter(item => item.ok).length;
+    const percent = score(correct, items.length);
+    const levelId = run.kind === "level" ? draftKey.split(":")[1] : null;
+    let earned = 0;
+    if (levelId) {
+      const previous = state.progress[levelId];
+      const bestPoints = Math.max(previous?.points ?? 0, correct);
+      earned = (bestPoints - (previous?.points ?? 0)) * 10;
+      state.progress[levelId] = { best: Math.max(previous?.best ?? 0, percent), points: bestPoints };
+    }
+    if (run.kind === "mock") state.mockBest = Math.max(state.mockBest ?? 0, percent);
+    if (items.some(item => !item.skipped)) state.days = [...new Set([...state.days, dateKey(new Date())])];
+    state.last = { levelId, kind: run.kind, correct, percent, total: items.length, skills: resultSkills, items, xp: earned };
+    delete state.drafts[draftKey];
+    clearInterval(timerId);
+    save();
+    showHash("result");
+  }
+
+  function startTimer() {
+    clearInterval(timerId);
+    const clock = root.querySelector("#clock");
+    if (!clock) return;
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((run.deadline - Date.now()) / 1000));
+      clock.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+      clock.parentElement.classList.toggle("urgent", seconds < 120);
+      if (!seconds) submitMock();
+    };
+    timerId = setInterval(update, 500);
+    update();
+  }
+
+  async function playClip(slow) {
+    const clip = root.querySelector("#clip");
+    const status = root.querySelector("#audio-status");
+    if (!clip || !status) return;
+    try {
+      clip.currentTime = 0;
+      clip.playbackRate = slow ? 0.76 : 1;
+      clip.onended = () => { status.textContent = "Ready to replay"; };
+      await clip.play();
+      status.textContent = slow ? "Playing slowly" : "Playing";
+    } catch {
+      status.textContent = "Audio could not play. Try again.";
+    }
+  }
+
+  function setRecordStatus(message) {
+    const status = root.querySelector("#record-status");
+    if (status) status.textContent = message;
+  }
+
+  function recordButtons(recording, pending = false) {
+    const start = root.querySelector('[data-action="record"]');
+    const stop = root.querySelector('[data-action="stop-record"]');
+    if (start) start.disabled = recording || pending;
+    if (stop) stop.disabled = !recording;
+  }
+
+  function attachRecording() {
+    const player = root.querySelector("#recorded");
+    if (!player || !recordingUrl) return;
+    player.src = recordingUrl;
+    player.hidden = false;
+  }
+
+  async function startRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecordStatus("Microphone recording is unavailable. Say your answer aloud and continue.");
+      return;
+    }
+    const request = ++requestNumber;
+    const id = taskNow()?.id;
+    recordButtons(false, true);
+    setRecordStatus("Waiting for microphone access…");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (request !== requestNumber || taskNow()?.id !== id || run.stage !== "task") {
+        stream.getTracks().forEach(track => track.stop());
+        if (request === requestNumber) {
+          recordButtons(false);
+          setRecordStatus("");
+        }
+        return;
+      }
+      microphone = stream;
+      const segments = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = event => { if (event.data.size) segments.push(event.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (request !== requestNumber || taskNow()?.id !== id) return;
+        microphone = null;
+        recorder = null;
+        recordButtons(false);
+        if (segments.length) {
+          if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+          recordingUrl = URL.createObjectURL(new Blob(segments, { type: segments[0].type }));
+          attachRecording();
+          setRecordStatus("Recording ready to play.");
+        }
+      };
+      recorder.onerror = () => {
+        releaseRecording();
+        recordButtons(false);
+        setRecordStatus("Recording stopped. You can answer aloud and continue.");
+      };
+      recorder.start();
+      recordingTimeout = setTimeout(finishRecording, 90_000);
+      recordButtons(true);
+      setRecordStatus("Recording…");
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      if (request === requestNumber) {
+        microphone = null;
+        recorder = null;
+        recordButtons(false);
+        setRecordStatus("Microphone access is unavailable. Say your answer aloud and continue.");
+      }
+    }
+  }
+
+  function finishRecording() {
+    clearTimeout(recordingTimeout);
+    if (recorder?.state === "recording") recorder.stop();
+    recordButtons(false);
+  }
+
+  function releaseRecording() {
+    requestNumber += 1;
+    finishRecording();
+    microphone?.getTracks().forEach(track => track.stop());
+    microphone = null;
+    recorder = null;
+    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+    recordingUrl = null;
+  }
+
+  function startMock(timed) {
+    setDraft("mock", newRun("mock", mock, "Mock exam", timed));
+    showHash("mock/play");
+  }
+
+  root.addEventListener("click", event => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const task = taskNow();
+    switch (button.dataset.action) {
+      case "filter": {
+        routeFilter = button.dataset.filter;
+        const selected = levels.find(level => state.drafts[`level:${level.id}`]) ||
+          levels.find(level => (state.progress[level.id]?.best ?? 0) < passMark);
+        root.querySelector("#level-list").innerHTML = levelCards(selected?.id);
+        root.querySelectorAll("[data-filter]").forEach(filter => filter.setAttribute("aria-pressed", String(filter === button)));
+        break;
+      }
+      case "start-mock":
+        startMock(true);
+        break;
+      case "start-untimed":
+        startMock(false);
+        break;
+      case "restart-mock":
+        if (window.confirm("Replace the unfinished mock exam?")) {
+          delete state.drafts.mock;
+          save();
+          render(true);
+        }
+        break;
+      case "check-task":
+        checkTask();
+        break;
+      case "skip-task":
+        checkTask(true);
+        break;
+      case "next-task":
+        stepTask();
+        break;
+      case "prev-task":
+        run.index -= 1;
+        taskTransition();
+        break;
+      case "save-checks":
+        run.marks[task.id] = meetsChecks(task);
+        stepTask();
+        break;
+      case "finish-mock":
+        for (const id of currentIds()) {
+          const question = all.get(id);
+          if (!question.options) run.marks[id] = !run.skipped[id] && meetsChecks(question);
+        }
+        finishRun();
+        break;
+      case "play-audio":
+      case "play-slow":
+        playClip(button.dataset.action === "play-slow");
+        break;
+      case "record":
+        startRecording();
+        break;
+      case "stop-record":
+        finishRecording();
+        break;
+      default:
+        break;
+    }
+  });
+
+  root.addEventListener("input", event => {
+    const task = taskNow();
+    if (!task) return;
+    const target = event.target;
+    if (target.dataset.rubric) {
+      const id = target.dataset.rubric;
+      run.checks[id] = [...root.querySelectorAll(`[data-rubric="${id}"]:checked`)].map(input => Number(input.value));
+      save();
+      return;
+    }
+    if (target.name === "answer") run.answers[task.id] = Number(target.value);
+    else if (target.id === "written") run.answers[task.id] = target.value;
+    else if (target.dataset.field !== undefined) {
+      run.answers[task.id] = [...root.querySelectorAll("[data-field]")].map(input => input.value);
+    } else return;
+    delete run.skipped[task.id];
+    const check = root.querySelector('[data-action="check-task"]');
+    if (check) check.disabled = task.type === "writing" && emptyValue(run.answers[task.id]);
+    save();
+  });
+
+  document.querySelector(".skip-link").addEventListener("click", event => {
+    event.preventDefault();
+    root.focus();
+  });
+  document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+  window.addEventListener("hashchange", () => render(true));
+  window.addEventListener("pagehide", releaseRecording);
+  render();
+})();
