@@ -3,6 +3,63 @@
 
   const { levels, mock, topics } = window.DutchRouteContent;
   const guide = window.DutchRouteGuide;
+  const story = {
+    phases: {
+      "Start here": "The City Gates",
+      "Everyday life": "The Lantern District",
+      "Exam practice": "The Inner Court"
+    },
+    chapters: {
+      "read-1": {
+        title: "The Gatekeeper’s Notices",
+        brief: "The city gates open after sunset. Read the notices collected by the gatekeeper to find out where to go and when to arrive."
+      },
+      "listen-1": {
+        title: "Whispers from the Belfry",
+        brief: "A vampire keeps watch in the bell tower. Listen to the messages she has collected and pick out the details you need."
+      },
+      "write-1": {
+        title: "The Scribe’s Desk",
+        brief: "Every request to the court crosses the scribe’s desk. Practise writing the messages and forms that people can act on."
+      },
+      "speak-1": {
+        title: "The Hall of Echoes",
+        brief: "The hall judges words by what they mean. Answer aloud in Dutch so the person you are speaking to can understand what you need."
+      },
+      "knm-1": {
+        title: "The Lantern Quarter",
+        brief: "A newcomer needs more than a lantern to find their way. Learn who to turn to at home, at school and when someone falls ill."
+      },
+      "knm-2": {
+        title: "The Guild of Keys",
+        brief: "The guild keeps a key for every public office. Find the right institution for questions about work, taxes and life in the city."
+      },
+      "read-2": {
+        title: "The Ciphers of the Canal",
+        brief: "The archivist leaves deadlines and changes in the fine print. Read closely before you decide which instruction to follow."
+      },
+      "listen-2": {
+        title: "The Midnight Dispatch",
+        brief: "Just before midnight, the court receives a fresh round of spoken messages. Listen for what has changed and what you should do next."
+      },
+      express: {
+        title: "The Chamber of Seals",
+        brief: "There are two ways to the inner chamber. Write the message the scribe needs and speak clearly when the guard asks a question."
+      },
+      "knm-3": {
+        title: "The Charter of Daylight",
+        brief: "The court keeps a copy of the country’s history and laws. Explore Dutch geography, rights and democracy before the final trial."
+      }
+    },
+    mock: {
+      title: "The Blood Moon Trial",
+      brief: "When the moon turns red, the Night Court opens its doors for a mock exam across all five skills."
+    },
+    review: {
+      title: "The Grimoire of Mistakes",
+      brief: "The court’s grimoire keeps the tasks you missed or skipped. Answer them correctly to clear their entries."
+    }
+  };
   const root = document.querySelector("main");
   const title = document.querySelector("#page-name");
   const xpBadge = document.querySelector("#top-xp");
@@ -21,6 +78,10 @@
     mixed: ["Writing & speaking", "Schrijven & Spreken", "message"]
   };
   const paths = {
+    moon: '<path d="M17.8 15.5A7.5 7.5 0 0 1 8.5 6.2a8 8 0 1 0 9.3 9.3ZM17.5 3v7m-3.5-3.5h7"/>',
+    eclipse: '<circle cx="12" cy="12" r="7"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5m9.4-12a5.5 5.5 0 0 0-4.9 8.6"/>',
+    seal: '<path d="M12 2.5 15 5l3.9.4.4 3.9 2.2 2.7-2.2 2.7-.4 3.9-3.9.4-3 2.5L9 19l-3.9-.4-.4-3.9L2.5 12l2.2-2.7.4-3.9L9 5zM8.5 12l2.3 2.3 4.7-4.7"/>',
+    candle: '<path d="M12 2c1 2.4 3 3.7 3 5.6a3 3 0 0 1-6 0C9 5.7 11 4.4 12 2ZM8 13h8v8H8zM5 21h14m-7-8v4"/>',
     map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6zM9 3v15m6-12v15"/>',
     flag: '<path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/>',
     bookmark: '<path d="M6 4h12v16l-6-4-6 4z"/>',
@@ -31,14 +92,11 @@
     mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
     message: '<path d="M21 11a8 8 0 0 1-8 8H9l-5 2 1.4-4.1A8 8 0 1 1 21 11zM8 10h8m-8 4h5"/>',
     landmark: '<path d="m3 9 9-6 9 6H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 21h18"/>',
-    flame: '<path d="M12 22a7 7 0 0 0 7-7c0-4-2.5-6.7-3.5-7-1 2.7-2.7 3-3 3C13 7 11 4 9 2c0 5-4 7-4 13a7 7 0 0 0 7 7zm0 0a3 3 0 0 0 3-3c0-1.5-1-2.7-3-4-2 1.3-3 2.5-3 4a3 3 0 0 0 3 3z"/>',
-    trophy: '<path d="M8 4h8v7a4 4 0 0 1-8 0V4zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 0h8"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     play: '<path d="m8 5 11 7-11 7z"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     circle: '<circle cx="12" cy="12" r="8"/>',
-    layers: '<path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18z"/>'
   };
@@ -96,9 +154,9 @@
     return length;
   }
 
-  function newRun(kind, tasks, label, timed = false) {
+  function newRun(kind, tasks, timed = false) {
     return {
-      kind, label, ids: tasks.map(task => task.id), index: 0,
+      kind, ids: tasks.map(task => task.id), index: 0,
       answers: {}, marks: {}, checks: {}, skipped: {}, stage: "task",
       salt: Math.floor(Math.random() * 2147483647),
       deadline: timed ? Date.now() + mockMinutes * 60_000 : null
@@ -125,14 +183,15 @@
     return `<a class="button ${style}" href="#${hash}">${symbol ? icon(symbol) : ""}${label}</a>`;
   }
 
-  function setPage(name, active) {
+  function setPage(name, active, view = active) {
     title.textContent = name;
+    root.dataset.view = view;
     xpBadge.innerHTML = `${icon("bolt")} <strong>${xp()}</strong> XP`;
     nav.forEach(item => {
       if (item.dataset.nav === active) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     });
-    document.title = `${name} | Dutch Route`;
+    document.title = `${name} | Dutch Route: The Night Court`;
   }
 
   function heading(kicker, name, description) {
@@ -147,37 +206,37 @@
     const completed = levels.filter(level => (state.progress[level.id]?.best ?? 0) >= passMark).length;
     const next = levels.find(level => state.drafts[`level:${level.id}`]) ||
       levels.find(level => (state.progress[level.id]?.best ?? 0) < passMark);
-    const nextName = next ? escape(next.name) : "Mock exam";
+    const nextName = next ? escape(story.chapters[next.id].title) : "Mock exam";
     const nextHash = next ? `level/${next.id}` : "mock";
-    const nextLabel = !next ? "Take the mock exam" : state.progress[next.id] || state.drafts[`level:${next.id}`] ? "Continue learning" : "Start learning";
-    setPage("Learning route", "route");
+    const nextLabel = !next ? "Take the mock exam" : state.progress[next.id] || state.drafts[`level:${next.id}`] ? "Continue your route" : "Enter the Night Court";
+    setPage("Chapter map", "route");
     root.innerHTML = `
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-picture" aria-hidden="true"></div>
         <div class="hero-content">
           <p class="hero-label"><span class="flag-nl" aria-hidden="true"></span>DUTCH CIVIC INTEGRATION · A2</p>
-          <h1 tabindex="-1" id="hero-title">Your route to<br><em>the Dutch exam.</em></h1>
-          <p>Practise Dutch and learn how life in the Netherlands works, one level at a time.</p>
+          <h1 tabindex="-1" id="hero-title">The Night<br><em>Court</em></h1>
+          <p>Practise Dutch and learn about life in the Netherlands as you earn ten seals in a city of vampires and dark magic.</p>
           <div class="hero-actions">${link(nextLabel, nextHash, "hero-button", "play")}
           <a class="hero-guide" href="#guide">Explore the exam guide</a></div>
         </div>
       </section>
       <div class="stats" aria-label="Your progress">
-        <div class="stat"><span class="stat-icon mint">${icon("layers")}</span><div><span>Levels cleared</span><strong>${completed}<span> / ${levels.length}</span></strong></div></div>
-        <div class="stat"><span class="stat-icon peach">${icon("flame")}</span><div><span>Study streak</span><strong>${count(streak(), "day")}</strong></div></div>
-        <div class="stat"><span class="stat-icon lilac">${icon("trophy")}</span><div><span>Mock exam best</span><strong>${state.mockBest === null ? "—" : `${state.mockBest}%`}</strong></div></div>
+        <div class="stat"><span class="stat-icon mint">${icon("seal")}</span><div><span>Seals earned</span><strong>${completed}<span> / ${levels.length}</span></strong></div></div>
+        <div class="stat"><span class="stat-icon peach">${icon("candle")}</span><div><span>Study streak</span><strong>${count(streak(), "day")}</strong></div></div>
+        <div class="stat"><span class="stat-icon lilac">${icon("eclipse")}</span><div><span>Mock exam best</span><strong>${state.mockBest === null ? "—" : `${state.mockBest}%`}</strong></div></div>
       </div>
       <section class="route-section" aria-labelledby="route-title">
-        <div class="section-head"><div><p class="eyebrow">YOUR PRACTICE PLAN</p><h2 id="route-title">The learning route</h2></div>
-          <p>${next ? `Next up <strong>${nextName}</strong>` : "All levels cleared"}</p></div>
+        <div class="section-head"><h2 id="route-title">The chapter map</h2>
+          <p>${next ? `Next chapter <strong>${nextName}</strong>` : "All ten seals earned"}</p></div>
         <div class="filters" aria-label="Filter levels">
           ${[["all", "All levels"], ...Object.entries(skills).filter(([key]) => key !== "mixed").map(([key, skill]) => [key, skill[0]])].map(([key, label]) => `<button type="button" data-action="filter" data-filter="${key}" aria-pressed="${key === routeFilter}">${label}</button>`).join("")}
         </div>
         <div id="level-list">${levelCards(next?.id)}</div>
       </section>
       <section class="checkpoint">
-        <span class="stat-icon peach">${icon("flag")}</span>
-        <div><h2>Ready for a checkpoint?</h2><p>Try 20 fresh tasks across all five exam skills.</p></div>
+        <span class="stat-icon peach">${icon("eclipse")}</span>
+        <div><h2>${story.mock.title}</h2><p>Take the 20-task mock exam across all five skills.</p></div>
         ${link("Explore the mock exam", "mock", "secondary")}
       </section>
       ${storageAvailable ? "" : '<p class="muted storage-note" role="status">Browser storage is unavailable. Your progress lasts until you close or reload this page.</p>'}`;
@@ -186,23 +245,24 @@
   function levelCards(nextId) {
     const filtered = levels.filter(level => routeFilter === "all" || level.tasks.some(task => task.type === routeFilter));
     return [...new Set(filtered.map(level => level.phase))].map(phase => `
-      <section class="phase" aria-label="${phase}">
-        <h3>${phase}</h3>
+      <section class="phase" aria-label="${story.phases[phase]}">
+        <h3>${story.phases[phase]}</h3>
         <div class="level-grid">${filtered.filter(level => level.phase === phase).map(level => {
           const info = levelMap.get(level.id);
+          const chapter = story.chapters[level.id];
           const history = state.progress[level.id];
           const draft = state.drafts[`level:${level.id}`];
           const cleared = (history?.best ?? 0) >= passMark;
-          const status = draft ? "In progress" : cleared ? "Cleared" : level.id === nextId ? "Up next" : "";
+          const status = draft ? "In progress" : cleared ? "Seal earned" : level.id === nextId ? "Up next" : "";
           const cta = draft ? "Resume level" : history ? "Play again" : "Start level";
           return `<article class="level-card ${level.id === nextId ? "recommended" : ""}">
             <div class="card-top"><span class="skill-icon ${level.skill}">${icon(skills[level.skill][2])}</span>
-              ${status ? `<span class="card-status ${cleared && !draft ? "cleared" : ""}">${cleared && !draft ? icon("check") : ""}${status}</span>` : ""}</div>
-            <p class="level-number">LEVEL ${String(info.number).padStart(2, "0")} <span>·</span> ${skills[level.skill][0]}</p>
-            <h4>${escape(level.name)}</h4>
+              ${status ? `<span class="card-status ${cleared && !draft ? "cleared" : ""}">${cleared && !draft ? icon("seal") : ""}${status}</span>` : ""}</div>
+            <p class="level-number">CHAPTER ${String(info.number).padStart(2, "0")} <span>·</span> ${skills[level.skill][0]}</p>
+            <h4>${escape(chapter.title)}</h4>
             <p class="card-description">${escape(level.description)}</p>
             <div class="card-bottom"><span>${history ? `Best ${history.best}%` : count(level.tasks.length, "task")}</span>
-              <a class="card-action" href="#level/${level.id}" aria-label="${cta}: ${escape(level.name)}">${cta}</a></div>
+              <a class="card-action" href="#level/${level.id}" aria-label="${cta}: ${escape(chapter.title)}">${cta}</a></div>
           </article>`;
         }).join("")}</div>
       </section>`).join("");
@@ -211,10 +271,10 @@
   function mockLanding() {
     setPage("Mock exam", "mock");
     const draft = state.drafts.mock;
-    root.innerHTML = `${heading("MIXED PRACTICE", "Mock exam", "Work through all five skills in one round. Answers and model responses appear after you finish.")}
-      <section class="sheet mock-sheet">
-        <div class="card-top"><span class="skill-icon mock">${icon("flag")}</span>${state.mockBest === null ? "" : `<span class="card-status cleared">Best ${state.mockBest}%</span>`}</div>
-        <h2>The 20-task checkpoint</h2>
+    root.innerHTML = `${heading("A2 MOCK EXAM", story.mock.title, story.mock.brief)}
+      <section class="sheet mock-sheet trial-sheet">
+        <div class="card-top"><span class="skill-icon mock">${icon("eclipse")}</span>${state.mockBest === null ? "" : `<span class="card-status cleared">Best ${state.mockBest}%</span>`}</div>
+        <h2>A 20-task rehearsal</h2>
         <p>Four tasks each for reading, listening, writing, speaking and KNM. Mark your own writing and speaking against checklists at the end.</p>
         <div class="mock-skills">${Object.entries(skills).filter(([key]) => key !== "mixed").map(([key, skill]) => `<span class="mock-skill ${key}">${icon(skill[2])}${skill[0]}</span>`).join("")}</div>
         <div class="button-row">${draft
@@ -228,9 +288,9 @@
     setPage("Review", "review");
     const ids = missedIds();
     const draft = state.drafts.review;
-    root.innerHTML = `${heading("PERSONAL PRACTICE", "Review", "Revisit missed or skipped tasks and clear them with a correct answer.")}
-      <section class="sheet mock-sheet">
-        <span class="skill-icon reading">${icon("bookmark")}</span>
+    root.innerHTML = `${heading("REVIEW MISSED TASKS", story.review.title, story.review.brief)}
+      <section class="sheet mock-sheet grimoire-sheet">
+        <span class="skill-icon reading">${icon("candle")}</span>
         <h2>${ids.length ? `${count(ids.length, "task")} to review` : "You’re all caught up"}</h2>
         <p>${ids.length ? "Try these again for a fresh score. You’ll see explanations and vocabulary as you go." : "Tasks appear here after you finish a level or mock exam if you missed or skipped them."}</p>
         ${ids.length ? `<div class="mock-skills">${Object.entries(skills).map(([key, skill]) => {
@@ -250,7 +310,7 @@
 
   function examGuide() {
     setPage("Exam guide", "guide");
-    root.innerHTML = `${heading("NATURALISATION IN THE NETHERLANDS", "Exam guide", `A2, KNM and the practical steps from your first booking to the diploma. Sources checked ${guide.reviewed}.`)}
+    root.innerHTML = `${heading("A2 NATURALISATION EXAM GUIDE", "The Daylight Archive", `A2, KNM and the practical steps from your first booking to the diploma. Sources checked ${guide.reviewed}.`)}
       <div class="guide-layout">
         <section class="sheet guide-section">
           <h2>What the A2 exams look like</h2>
@@ -296,10 +356,11 @@
     const isFeedback = run.stage === "feedback";
     const level = run.kind === "level" ? levelMap.get(draftKey.split(":")[1]) : null;
     const skill = skills[task.type];
-    const badge = level ? `LEVEL ${String(level.number).padStart(2, "0")}` : run.kind === "review" ? "REVIEW" : "MOCK EXAM";
+    const scene = level ? story.chapters[level.id] : isMock ? story.mock : story.review;
+    const badge = level ? `CHAPTER ${String(level.number).padStart(2, "0")}` : run.kind === "review" ? "REVIEW" : "MOCK EXAM";
     const exit = isMock ? "mock" : run.kind === "review" ? "review" : "route";
     const value = run.answers[task.id];
-    setPage(run.label, exit);
+    setPage(scene.title, exit, "session");
     root.innerHTML = `
       <div class="session">
         <div class="session-header">
@@ -314,7 +375,8 @@
             <div><p class="eyebrow">${badge} · ${skill[0].toUpperCase()}</p>
             <span lang="nl">${skill[1]}</span></div>
           </div>
-          <h1 tabindex="-1">${escape(run.label)}</h1>
+          <h1 tabindex="-1">${escape(scene.title)}</h1>
+          ${level && run.index === 0 && !isFeedback ? `<p class="chapter-brief">${escape(scene.brief)}</p>` : ""}
           <p class="exercise-instruction">${{
             reading: "Read the text and choose one answer.",
             listening: "Listen to the clip and choose one answer.",
@@ -411,13 +473,13 @@
   }
 
   function scoreMockPage() {
-    setPage("Mark your mock exam", "mock");
+    setPage("Mark your mock exam", "mock", "marking");
     const openTasks = currentIds().map(id => all.get(id)).filter(task => !task.options && !run.skipped[task.id] && (task.type === "speaking" ? run.answers[task.id] : !emptyValue(run.answers[task.id])));
     if (!openTasks.length) {
       finishRun();
       return;
     }
-    root.innerHTML = `${heading("MOCK EXAM", "Mark your mock exam", "Compare your writing and speaking with the model answers. Tick the points you covered to include those tasks in your score.")}
+    root.innerHTML = `${heading("THE BLOOD MOON TRIAL", "Mark your mock exam", "Compare your writing and speaking with the model answers. Tick the points you covered to include those tasks in your score.")}
       <div class="marking-grid">
         ${openTasks.map(task => `<article class="sheet marking-card">
           <p class="eyebrow">${skills[task.type][0].toUpperCase()}</p>
@@ -438,14 +500,14 @@
     const nextLevel = level ? levels[level.number] : null;
     const resultSkills = Object.entries(result.skills);
     const active = result.kind === "level" ? "route" : result.kind;
-    const label = level ? level.name : result.kind === "mock" ? "Mock exam" : "Review";
-    setPage("Results", active);
-    root.innerHTML = `${heading("PRACTICE RESULTS", level ? cleared ? "Level cleared!" : "Keep practising" : result.kind === "mock" ? "Mock exam results" : "Review complete", `${escape(label)} · ${result.correct} of ${result.total} tasks met the practice criteria.`)}
+    const label = level ? story.chapters[level.id].title : story[result.kind]?.title ?? "Practice";
+    setPage("Results", active, "result");
+    root.innerHTML = `${heading("THE COURT LEDGER · PRACTICE RESULTS", level ? cleared ? "Level cleared!" : "Keep practising" : result.kind === "mock" ? "Mock exam results" : "Review complete", `${escape(label)} · ${result.correct} of ${result.total} tasks met the practice criteria.`)}
       <section class="sheet result-sheet">
         <div class="result-top">
-          <div class="score-disc"><strong>${result.percent}%</strong><span>Practice score</span></div>
+          <div class="score-disc ${level && cleared ? "stamped" : ""}">${level && cleared ? icon("seal") : ""}<strong>${result.percent}%</strong><span>Practice score</span></div>
           <div>
-            <h2>${result.kind === "level" ? cleared ? "You earned this level badge." : `${passMark}% clears the level.` : result.kind === "mock" ? "Your score by exam skill" : `${count(missedIds().length, "task")} left to review`}</h2>
+            <h2>${result.kind === "level" ? cleared ? "The Night Court has granted your seal." : `Score ${passMark}% to earn the chapter’s seal.` : result.kind === "mock" ? "Your score by exam skill" : `${count(missedIds().length, "task")} left to review`}</h2>
             <p>${result.kind === "mock" ? "Writing and speaking scores come from your self-check. See the official samples before booking." :
               result.kind === "review" ? "Correct responses are removed from your review list." :
               result.xp ? `You earned ${result.xp} XP by improving your level best.` : "XP is awarded when you improve your best score on a level."}</p>
@@ -495,14 +557,14 @@
     if (page === "level" && levelMap.has(subpage)) {
       const level = levelMap.get(subpage);
       const key = `level:${level.id}`;
-      setDraft(key, state.drafts[key] ?? newRun("level", level.tasks, level.name));
+      setDraft(key, state.drafts[key] ?? newRun("level", level.tasks));
       runPage();
     } else if (page === "mock" && subpage && state.drafts.mock) {
       setDraft("mock", state.drafts.mock);
       if (run.stage === "score") scoreMockPage();
       else runPage();
     } else if (page === "review" && subpage && (state.drafts.review || missedIds().length)) {
-      setDraft("review", state.drafts.review ?? newRun("review", missedIds().map(id => all.get(id)), "Review missed tasks"));
+      setDraft("review", state.drafts.review ?? newRun("review", missedIds().map(id => all.get(id))));
       runPage();
     } else {
       const views = { mock: mockLanding, review: reviewLanding, guide: examGuide, result: resultPage };
@@ -732,7 +794,7 @@
   }
 
   function startMock(timed) {
-    setDraft("mock", newRun("mock", mock, "Mock exam", timed));
+    setDraft("mock", newRun("mock", mock, timed));
     showHash("mock/play");
   }
 
